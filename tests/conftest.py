@@ -13,12 +13,14 @@ class Harness:
     def __init__(self) -> None:
         self.log: list[str] = []
         self.gets: list[str] = []
+        self.branch_headers: list[str | None] = []  # X-NetBox-Branch per request
         self.break_ip_parent = False  # GET ipam/ip-addresses with `parent` -> 400
         self.fail_writes = False  # POST/PATCH -> 500
         self.fail_vlan_interfaces = False  # GET dcim/interfaces with vlan_id -> 500
 
     def handler(self, req: httpx.Request) -> httpx.Response:
         self.log.append(req.method)
+        self.branch_headers.append(req.headers.get("X-NetBox-Branch"))
         url, path = str(req.url), req.url.path
         if req.method == "GET":
             self.gets.append(url)
@@ -67,6 +69,7 @@ class Harness:
 @pytest.fixture
 def nb(monkeypatch) -> Harness:
     monkeypatch.delenv("NETBOX_DRY_RUN", raising=False)
+    monkeypatch.delenv("NETBOX_BRANCH", raising=False)
     h = Harness()
     monkeypatch.setattr(server, "_client", httpx.Client(base_url="http://t/api", transport=httpx.MockTransport(h.handler)))
     server._PREVIEWS.clear()

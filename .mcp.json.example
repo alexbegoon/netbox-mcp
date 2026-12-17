@@ -5,7 +5,8 @@
       "env": {
         "NETBOX_TOKEN": "${NETBOX_TOKEN}",
         "NETBOX_URL": "${NETBOX_URL}",
-        "NETBOX_DRY_RUN": "${NETBOX_DRY_RUN:-1}"
+        "NETBOX_DRY_RUN": "${NETBOX_DRY_RUN:-1}",
+        "NETBOX_BRANCH": "${NETBOX_BRANCH:-}"
       }
     }
   }

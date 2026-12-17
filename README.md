@@ -27,7 +27,8 @@ Copy `.mcp.json.example` into your project as `.mcp.json` and point `command` at
       "env": {
         "NETBOX_TOKEN": "${NETBOX_TOKEN}",
         "NETBOX_URL": "${NETBOX_URL}",
-        "NETBOX_DRY_RUN": "${NETBOX_DRY_RUN:-1}"
+        "NETBOX_DRY_RUN": "${NETBOX_DRY_RUN:-1}",
+        "NETBOX_BRANCH": "${NETBOX_BRANCH:-}"
       }
     }
   }
@@ -44,6 +45,11 @@ Export `NETBOX_URL` and `NETBOX_TOKEN` before starting [Claude Code](https://cla
 | `NETBOX_TOKEN` | required | API token. A `Bearer ...` or `Token ...` prefix is used as is; a bare `nbt_...` token is sent as `Bearer`, anything else as `Token` |
 | `NETBOX_VERIFY_TLS` | `true` | Set to `false` to skip TLS verification |
 | `NETBOX_DRY_RUN` | confirm mode | Set to `0`, `false`, `no` or `off` to write directly without the preview step |
+| `NETBOX_BRANCH` | unset (main) | Branch schema ID (e.g. `4n6j4zvf`) of a [netbox_branching](https://github.com/netboxlabs/netbox-branching) branch. When set, every request (reads and writes) carries an `X-NetBox-Branch` header. Letters, digits, `-` and `_` only. Read per call, so it can be toggled |
+
+### Branches
+
+With the `netbox_branching` plugin installed (tested against v1.2.1), set `NETBOX_BRANCH` to a branch's schema ID and all reads and writes target that branch instead of main. Write previews show a `branch` field, and `netbox_status` reports the active one (`null` means main). The branch must already exist and be ready; merging stays a manual step in the NetBox UI.
 
 ## What it can do
 

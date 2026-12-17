@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from typing import Any
@@ -53,10 +54,25 @@ class NetBoxError(RuntimeError):
         self.status_code = status_code
 
 
+_BRANCH_RE = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _branch() -> str | None:
+    """Active netbox_branching branch schema ID from NETBOX_BRANCH, or None for main. Read per call so it can be toggled."""
+    value = os.environ.get("NETBOX_BRANCH", "").strip()
+    if not value:
+        return None
+    if not _BRANCH_RE.fullmatch(value):
+        raise RuntimeError("NETBOX_BRANCH is invalid: only letters, digits, '-' and '_' are allowed (use the branch schema ID, e.g. 4n6j4zvf)")
+    return value
+
+
 def _request(method: str, path: str, params: dict | None = None, body: Any = None) -> Any:
     url = f"/{path.strip('/')}/"
+    branch = _branch()
+    headers = {"X-NetBox-Branch": branch} if branch else None
     try:
-        resp = _get_client().request(method, url, params=params, json=body)
+        resp = _get_client().request(method, url, params=params, json=body, headers=headers)
     except httpx.HTTPError as exc:
         raise RuntimeError(f"NetBox request failed: {method} {url}: {type(exc).__name__}: {exc}") from None
     if resp.status_code >= 400:
@@ -81,8 +97,8 @@ def _now() -> float:
 
 
 def _fingerprint(action: str, path: str, id: int | None, data: dict | None) -> str:
-    """Hash of (action, endpoint, id, canonical JSON of the requested data); the update diff is never part of it."""
-    canon = json.dumps([action, path, id, data], sort_keys=True, separators=(",", ":"), default=str)
+    """Hash of (action, endpoint, id, canonical JSON of the requested data, active branch); the update diff is never part of it."""
+    canon = json.dumps([action, path, id, data, _branch()], sort_keys=True, separators=(",", ":"), default=str)
     return hashlib.sha256(canon.encode()).hexdigest()
 
 
@@ -93,6 +109,7 @@ def _approve(result: dict, fp: str, mode: str) -> dict:
         del _PREVIEWS[k]
     _PREVIEWS[fp] = now + PREVIEW_TTL_S
     result["mode"] = mode
+    result["branch"] = _branch()
     result["preview_id"] = fp[:12]
     result["expires_in_s"] = PREVIEW_TTL_S
     if mode == "confirm":
@@ -466,8 +483,11 @@ _register_available("prefixes", "child prefixes")
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
 def netbox_status() -> dict:
-    """Return NetBox /api/status/ (version, plugins, installed apps)."""
-    return _request("GET", "status")
+    """Return NetBox /api/status/ (version, plugins, installed apps) plus `branch`: the active NETBOX_BRANCH (null = main)."""
+    result = _request("GET", "status")
+    if isinstance(result, dict):
+        result["branch"] = _branch()
+    return result
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
